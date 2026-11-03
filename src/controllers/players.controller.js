@@ -440,6 +440,11 @@ function randomSuffix(len = 8) {
 // only in the Stripe webhook handler once payment is confirmed. Returns the
 // hosted Checkout URL for the client to redirect the browser to.
 async function createShopCheckout(req, res, next) {
+  // Real-money purchases are switched off until payments are ready for
+  // production. Set REAL_MONEY_SHOP_ENABLED=true to turn them back on.
+  if (process.env.REAL_MONEY_SHOP_ENABLED !== "true") {
+    return res.status(403).json({ error: "Plățile cu bani reali nu sunt disponibile momentan." });
+  }
   try {
     const { kind, packId } = req.body;
     const user = req.user;
