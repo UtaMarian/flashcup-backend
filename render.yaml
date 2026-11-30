@@ -58,5 +58,8 @@ services:
         sync: false
       - key: MAIL_REPLY_TO
         sync: false
+      # Preferred on Render: Resend HTTP API (free instances block SMTP ports).
+      - key: RESEND_API_KEY
+        sync: false
       - key: SMTP_RATE_LIMIT
-        value: "2"
+        value: "8"
