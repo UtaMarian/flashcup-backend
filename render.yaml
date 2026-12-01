@@ -34,6 +34,9 @@ services:
         value: https://flashcup.live
       - key: CORS_ORIGINS
         value: https://flashcup.live
+      # Worker FQDN for the admin system-status card (plain GET health check).
+      - key: WORKER_URL
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: FACEBOOK_APP_ID
