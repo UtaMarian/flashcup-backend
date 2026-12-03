@@ -403,6 +403,34 @@ async function updateMyCard(req, res, next) {
   }
 }
 
+/**
+ * Fields of a user that anyone may see on GET /players/:id/profile (the route
+ * needs no login). An allow-list on purpose: a new column on User stays
+ * private until it is added here — email, OAuth ids, verification / reset
+ * codes, economy and energy state must never leave through this route.
+ */
+const PUBLIC_PROFILE_FIELDS = [
+  "id", "firstName", "lastName", "avatarUrl", "role", "position", "nationality",
+  "teamId", "level", "traitsJson", "shirtNumber", "shirtName",
+  "attrSpeed", "attrTechnique", "attrPassing", "attrPhysical", "attrDefense", "attrAttack",
+  "totalGoals", "totalAssists", "totalMatches", "mvpCount", "createdAt",
+];
+const PUBLIC_TEAM_FIELDS = ["id", "name", "city", "colorHex", "colorHex2", "logoUrl", "leagueId"];
+const PUBLIC_LEAGUE_FIELDS = ["id", "name", "type", "season", "status", "flag", "seasonNumber"];
+
+const pick = (obj, keys) => Object.fromEntries(keys.filter(k => obj[k] !== undefined).map(k => [k, obj[k]]));
+
+function toPublicProfile(user) {
+  const out = pick(user, PUBLIC_PROFILE_FIELDS);
+  if (user.team) {
+    out.team = pick(user.team, PUBLIC_TEAM_FIELDS);
+    if (user.team.league) out.team.league = pick(user.team.league, PUBLIC_LEAGUE_FIELDS);
+  } else {
+    out.team = null;
+  }
+  return out;
+}
+
 async function getPlayerProfile(req, res, next) {
   try {
     const user = await prisma.user.findUnique({
@@ -443,10 +471,9 @@ async function getPlayerProfile(req, res, next) {
       seasonStats = { goals, assists };
     }
 
-    const { passwordHash, ...publicFields } = user;
     const [achievements, card] = await Promise.all([syncAchievements(user), playerCard.getCard(user.id)]);
 
-    res.json({ user: publicFields, trophies, teamHistory, transfers, seasonStats, achievements, card });
+    res.json({ user: toPublicProfile(user), trophies, teamHistory, transfers, seasonStats, achievements, card });
   } catch (err) {
     next(err);
   }
