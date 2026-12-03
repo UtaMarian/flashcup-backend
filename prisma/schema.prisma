@@ -565,9 +565,10 @@ model Prediction {
 
   choice      String // "1" | "X" | "2"
   stake       Int
-  // Decimal odds locked in when the pick was placed (or last changed) —
-  // payout = stake x odds. Null on predictions from before odds existed,
-  // which pay the old flat x2.
+  // Decimal odds on the prediction — payout = stake x odds x (superMultiplier || 1).
+  // Fixed since 2026-12: 2 for every pick, 1 for a SUPERBET (so it pays x10
+  // in total). Settled predictions from before keep the per-match price they
+  // were placed at; null on the oldest ones, which paid the flat x2.
   odds        Float?
   outcome     String    @default("PENDING")
   payout      Int? // cash amount collectible once outcome = WON
