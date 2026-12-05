@@ -54,15 +54,19 @@ async function listTeams(req, res, next) {
 }
 
 // Current-season stats for each player of `team`, scoped to this club's
-// matches in its ACTIVE league and domestic cup:
+// matches in every competition of the ACTIVE season (league, domestic cup,
+// supercup, continental cups):
 //   influence — crowd influence from the choreographies they built,
-//   mvps      — matches in which they were named MVP.
-// Returns { [userId]: { influence, mvps } }.
+//   mvps      — matches in which they were named MVP,
+//   goals     — goals they scored for this club.
+// Returns { [userId]: { influence, mvps, goals } }.
 async function seasonStatsByPlayer(team) {
-  if (!team.league || team.league.status !== "ACTIVE") return {};
-  const cup = await prisma.league.findFirst({ where: { parentLeagueId: team.league.id, type: "CUPA_INTERNA" } });
-  const leagueIds = [team.league.id, ...(cup ? [cup.id] : [])];
-  const [influenceRows, mvpRows] = await Promise.all([
+  const season = await prisma.season.findFirst({ where: { status: "ACTIVE" }, orderBy: { number: "desc" }, select: { id: true } });
+  if (!season) return {};
+  const leagueIds = (await prisma.league.findMany({ where: { seasonId: season.id }, select: { id: true } })).map((l) => l.id);
+  if (!leagueIds.length) return {};
+  const playerIds = team.players.map((p) => p.id);
+  const [influenceRows, mvpRows, goalRows] = await Promise.all([
     prisma.choreography.groupBy({
       by: ["authorId"],
       _sum: { influence: true },
@@ -73,20 +77,26 @@ async function seasonStatsByPlayer(team) {
       _count: { _all: true },
       where: {
         isMvp: true,
-        userId: { in: team.players.map((p) => p.id) },
+        userId: { in: playerIds },
         match: { leagueId: { in: leagueIds }, OR: [{ homeTeamId: team.id }, { awayTeamId: team.id }] },
       },
     }),
+    prisma.matchEvent.groupBy({
+      by: ["scorerId"],
+      _count: { _all: true },
+      where: { type: "GOAL", teamId: team.id, scorerId: { in: playerIds }, match: { leagueId: { in: leagueIds } } },
+    }),
   ]);
   const out = {};
-  const at = (id) => (out[id] ||= { influence: 0, mvps: 0 });
+  const at = (id) => (out[id] ||= { influence: 0, mvps: 0, goals: 0 });
   influenceRows.forEach((r) => { at(r.authorId).influence = r._sum.influence || 0; });
   mvpRows.forEach((r) => { at(r.userId).mvps = r._count._all; });
+  goalRows.forEach((r) => { at(r.scorerId).goals = r._count._all; });
   return out;
 }
 
 const withSeasonStats = (players, stats) =>
-  players.map((p) => ({ ...p, seasonInfluence: stats[p.id]?.influence || 0, seasonMvps: stats[p.id]?.mvps || 0 }));
+  players.map((p) => ({ ...p, seasonInfluence: stats[p.id]?.influence || 0, seasonMvps: stats[p.id]?.mvps || 0, seasonGoals: stats[p.id]?.goals || 0 }));
 
 // GET /api/teams/:id  — includes full squad (+ each player's season influence / MVPs)
 async function getTeam(req, res, next) {
