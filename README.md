@@ -10,13 +10,10 @@ simulator (matches the React interfaces built earlier).
   in `prisma/schema.prisma` for PostgreSQL/MySQL in production)
 - **JWT** auth (`jsonwebtoken`) + **bcrypt** password hashing
 - **Background cron jobs** (match auto-simulation, energy regen, manager
-  polls, events, push reminders) live in this repo under `src/jobs/` and run
-  in a separate process: `npm run worker` (`src/worker.js`), same image as
-  the API with a different command. Every job takes a `JobLock` lease per
-  tick (`src/jobs/jobLock.js`), so an extra worker instance skips ticks
-  instead of double-running them. The API process runs no cron of its own.
-  (The old `flashcup-workers` repo, which vendored a copy of this code, is
-  retired.)
+  polls, events) now live in a separate repo —
+  [`flashcup-workers`](https://github.com/UtaMarian/flashcup-workers) — which
+  reuses this backend's services via a git submodule. This API process runs
+  no cron of its own.
 
 ## Setup
 
@@ -89,10 +86,11 @@ later, but fixture auto-generation currently targets leagues.
    - auto-generates kickoff times for every match that day, evenly spread
      across the 16:00–22:00 window (`src/utils/matchTimes.js`),
    - flips the league to `ACTIVE`.
-5. From then on, the **match-scheduler job** (`src/jobs/matchScheduler.js`,
-   in the worker process, every minute) kicks off any `SCHEDULED` match whose
+5. From then on, the **match-scheduler cron job** (in the
+   [`flashcup-workers`](https://github.com/UtaMarian/flashcup-workers) repo,
+   running every minute) automatically simulates any `SCHEDULED` match whose
    kickoff time has passed — no manual action needed. It calls
-   `runLiveTick()` from `src/services/liveMatchService.js`.
+   `simulateDueMatches()` from `src/services/matchService.js`.
    `POST /api/matches/:id/simulate` exists for an admin to force one early
    (e.g. for a demo).
 
@@ -177,10 +175,11 @@ flashleague-backend/
     controllers/           # one file per resource
     middleware/            # auth, role guard, error handler
     routes/                 # Express routers, mirrors controllers
-    services/matchService.js  # simulate + persist a match (worker + manual trigger)
-    jobs/                  # cron jobs run by src/worker.js (JobLock-guarded)
+    services/matchService.js  # simulate + persist a match (shared by the workers repo & manual trigger)
     utils/                 # xp curve, round-robin, kickoff times, sim engine, password, jwt
     app.js
-    server.js              # API entry point   (npm start)
-    worker.js              # jobs entry point  (npm run worker)
+    server.js
 ```
+
+Background cron jobs are in the separate
+[`flashcup-workers`](https://github.com/UtaMarian/flashcup-workers) repo.

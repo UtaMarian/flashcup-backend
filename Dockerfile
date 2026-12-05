@@ -19,8 +19,6 @@ ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 EXPOSE 4001
-# The same image runs the background worker: override the command with
-# `node src/worker.js` (docker-compose "workers", render.yaml "flashcup-workers").
 # Apply migrations (retrying until the DB is reachable; a no-op when a restored
 # dump already carries the schema), seed (idempotent), then start the API.
 CMD ["sh", "-c", "for i in $(seq 1 30); do npx prisma migrate deploy && break || echo \"waiting for database ($i/30)...\"; sleep 2; done; node prisma/seed.js || echo '[backend] seed skipped'; node src/server.js"]
