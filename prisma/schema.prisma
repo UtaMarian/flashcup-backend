@@ -948,6 +948,7 @@ model GameSettings {
   // instantly at kickoff (the pre-live behaviour).
   liveMatchMinutes Int @default(15)
 
+
   updatedAt DateTime @updatedAt
 }
 
@@ -1346,7 +1347,7 @@ model DirectMessage {
 // One invite that paid (or will pay) off. Created PENDING when a new account
 // signs up through someone's invite link; flips to COMPLETED once that account
 // verifies its email (social accounts are verified at creation, so they
-// complete immediately), at which point the referrer is granted `rewardTokens`.
+// complete immediately), at which point the referrer is granted `rewardTokens` + `rewardCash`.
 // `referredId` is unique — an account can only ever be referred once.
 model Referral {
   id           String    @id @default(cuid())
@@ -1356,6 +1357,7 @@ model Referral {
   referred     User      @relation("ReferralReferred", fields: [referredId], references: [id])
   status       String    @default("PENDING") // PENDING | COMPLETED
   rewardTokens Int       @default(25)
+  rewardCash   Int       @default(25000)
   createdAt    DateTime  @default(now())
   completedAt  DateTime?
 
