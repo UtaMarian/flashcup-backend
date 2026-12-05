@@ -66,3 +66,55 @@ services:
         sync: false
       - key: SMTP_RATE_LIMIT
         value: "8"
+      # Web Push (VAPID) — generate once: npx web-push generate-vapid-keys
+      # Use the SAME pair on the worker below. Unset = push notifications off.
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:contact@flashcup.live
+
+  # Background jobs (match simulation, energy regen, manager polls, events,
+  # push reminders) — same repo and image as the API, different command, so
+  # the jobs always run the code the API was deployed with. Replaces the
+  # separate flashcup-workers repo/service: STOP that service before this one
+  # goes live (it predates the JobLock leases and would double-run every job).
+  # Free web tier: binds $PORT with a "/" health check; keep it awake with an
+  # external ping, or switch to `type: worker` on a paid plan.
+  - type: web
+    name: flashcup-workers
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: node src/worker.js
+    plan: free
+    region: frankfurt
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        value: https://flashcup.live
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:contact@flashcup.live
+      # Match finalization / season close can send email.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

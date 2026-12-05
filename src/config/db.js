@@ -1,3 +1,7 @@
+// Loaded by everything that touches the database (API, worker, seeds,
+// scripts) — so it's also where the game time zone gets pinned.
+require("./timezone");
+
 const { PrismaClient } = require("@prisma/client");
 
 // A single shared Prisma instance, reused across the app (recommended
