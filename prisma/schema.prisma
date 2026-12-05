@@ -948,6 +948,14 @@ model GameSettings {
   // instantly at kickoff (the pre-live behaviour).
   liveMatchMinutes Int @default(15)
 
+  // Level-scaled economy (see utils/dailyBonus.js and utils/predictions.js).
+  // Daily gift cash = dailyGiftBaseCash + level * dailyGiftCashPerLevel
+  // (before the login-streak bonus). Prediction stake =
+  // betStakeBase + max(1, level) * betStakePerLevel.
+  dailyGiftBaseCash     Int @default(20)
+  dailyGiftCashPerLevel Int @default(5)
+  betStakeBase          Int @default(0)
+  betStakePerLevel      Int @default(10)
 
   updatedAt DateTime @updatedAt
 }

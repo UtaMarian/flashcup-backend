@@ -6,6 +6,7 @@ const {
 const { VALID_POSITIONS } = require("./auth.controller");
 const { betAmountForLevel, lockedOdds } = require("../utils/predictions");
 const { canBetOnLeague } = require("../services/predictionVisibility");
+const { getGameSettings } = require("../services/settingsService");
 const { levelFromTotalXp } = require("../utils/xp");
 
 function publicUser(user) {
@@ -388,6 +389,7 @@ async function applySuperbet(req, res, next) {
       where: { userId_matchId: { userId: req.user.id, matchId: match.id } },
     });
 
+    const settings = await getGameSettings();
     const result = await prisma.$transaction(async (tx) => {
       let prediction;
       let cashSpent = 0;
@@ -398,7 +400,7 @@ async function applySuperbet(req, res, next) {
           data: { superMultiplier: multiplier, odds: lockedOdds(multiplier) },
         });
       } else {
-        const stake = betAmountForLevel(req.user.level);
+        const stake = betAmountForLevel(req.user.level, settings);
         if (req.user.cash < stake) throw Object.assign(new Error(`Nu ai suficienți bani pentru miză. Cost: ${stake}, disponibil: ${req.user.cash}.`), { status: 409 });
         const r = await tx.user.updateMany({ where: { id: req.user.id, cash: { gte: stake } }, data: { cash: { decrement: stake } } });
         if (r.count === 0) throw Object.assign(new Error(`Nu ai suficienți bani pentru miză. Cost: ${stake}.`), { status: 409 });

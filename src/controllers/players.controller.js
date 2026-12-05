@@ -9,6 +9,7 @@ const { getStripeClient } = require("../config/stripe");
 const { bumpMissions } = require("../services/missionsService");
 const { trackFeature, trackEconomy } = require("../services/analyticsService");
 const { syncAchievements } = require("../services/achievementsService");
+const { getGameSettings } = require("../services/settingsService");
 const { TRAIT_TIERS, TRAIT_RESPEC_TOKENS, parseTraits } = require("../utils/traits");
 
 // Absolute origin the player's browser is served from — used to build the
@@ -86,7 +87,7 @@ const STREAK_STEP_PCT = 15;
 const STREAK_CAP_DAYS = 7;
 const STREAK_WEEK_TOKENS = 2;
 
-function dailyGiftState(user) {
+function dailyGiftState(user, settings) {
   const last = user.lastDailyGiftAt ? new Date(user.lastDailyGiftAt).getTime() : 0;
   const availableAtMs = last ? last + DAY_MS : 0;
   const ready = Date.now() >= availableAtMs;
@@ -99,7 +100,7 @@ function dailyGiftState(user) {
   return {
     ready,
     availableAt: availableAtMs ? new Date(availableAtMs).toISOString() : null,
-    cash: Math.round(dailyCashForLevel(user.level) * (1 + bonusPct / 100)),
+    cash: Math.round(dailyCashForLevel(user.level, settings) * (1 + bonusPct / 100)),
     tokens: 1 + (nextStreak % STREAK_CAP_DAYS === 0 ? STREAK_WEEK_TOKENS : 0),
     streak,
     nextStreak,
@@ -528,7 +529,7 @@ async function getShop(req, res) {
     bundle: SHOP_BUNDLE,
     starterPack: STARTER_PACK,
     starterPackClaimed: !!u.starterPackClaimedAt,
-    dailyGift: dailyGiftState(u),
+    dailyGift: dailyGiftState(u, await getGameSettings()),
     energy: u.energy,
     energyMax: ENERGY_MAX,
     cash: u.cash,
@@ -696,7 +697,7 @@ async function buyTokenEnergy(req, res, next) {
 async function claimDailyGift(req, res, next) {
   try {
     const user = req.user;
-    const state = dailyGiftState(user);
+    const state = dailyGiftState(user, await getGameSettings());
     if (!state.ready) {
       return res.status(409).json({ error: "Cadoul zilnic nu este încă disponibil.", availableAt: state.availableAt });
     }
@@ -728,7 +729,24 @@ async function claimDailyGift(req, res, next) {
   }
 }
 
+// GET /api/players/economy — the admin-editable, level-scaled economy numbers
+// the client needs to preview rewards (e.g. the daily gift in the header).
+async function getEconomy(req, res, next) {
+  try {
+    const s = await getGameSettings();
+    res.json({
+      dailyGiftBaseCash: s.dailyGiftBaseCash,
+      dailyGiftCashPerLevel: s.dailyGiftCashPerLevel,
+      betStakeBase: s.betStakeBase,
+      betStakePerLevel: s.betStakePerLevel,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
+  getEconomy,
   getMe, updateProfile, changePassword, train, chooseTrait, resign, joinTeam, getPlayerProfile,
   listMyTransferOffers, acceptTransferOffer, declineTransferOffer, getMyCard, updateMyCard,
   getShop, createShopCheckout, getShopOrderStatus, buyTokenEnergy, claimDailyGift,

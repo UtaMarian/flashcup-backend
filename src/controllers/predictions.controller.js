@@ -3,6 +3,7 @@ const { betAmountForLevel, truncateToDay, lockedOdds } = require("../utils/predi
 const { bettingContext, isLeagueVisible, canBetOnLeague } = require("../services/predictionVisibility");
 const { bumpMissions } = require("../services/missionsService");
 const { trackFeature, trackEconomy } = require("../services/analyticsService");
+const { getGameSettings } = require("../services/settingsService");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_OFFSET = { yesterday: -1, today: 0, tomorrow: 1 };
@@ -38,7 +39,7 @@ async function getBoard(req, res, next) {
 
     const user = req.user;
 
-    const [allMatches, ctx] = await Promise.all([
+    const [allMatches, ctx, settings] = await Promise.all([
       prisma.match.findMany({
         where: { scheduledAt: { gte: win.start, lt: win.end } },
         select: {
@@ -49,10 +50,11 @@ async function getBoard(req, res, next) {
         orderBy: [{ leagueId: "asc" }, { scheduledAt: "asc" }],
       }),
       bettingContext(user),
+      getGameSettings(),
     ]);
 
     if (!allMatches.length) {
-      return res.json({ day: dayParam, stake: betAmountForLevel(user.level), groups: [] });
+      return res.json({ day: dayParam, stake: betAmountForLevel(user.level, settings), groups: [] });
     }
 
     const myPredictions = await prisma.prediction.findMany({
@@ -102,7 +104,7 @@ async function getBoard(req, res, next) {
         .map(r => ({ id: r.id, milestone: r.milestone, collected: !!r.collectedAt })),
     }));
 
-    res.json({ day: dayParam, stake: betAmountForLevel(user.level), groups });
+    res.json({ day: dayParam, stake: betAmountForLevel(user.level, settings), groups });
   } catch (err) {
     next(err);
   }
@@ -219,7 +221,7 @@ async function placePrediction(req, res, next) {
       return res.json({ prediction, cashRemaining: user.cash });
     }
 
-    const stake = betAmountForLevel(user.level);
+    const stake = betAmountForLevel(user.level, await getGameSettings());
     if (user.cash < stake) {
       return res.status(409).json({ error: `Nu ai suficienți bani. Cost: ${stake}, disponibil: ${user.cash}.` });
     }
